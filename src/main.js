@@ -2,6 +2,7 @@ const scenes=[...document.querySelectorAll(".scene")];
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower=navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
 let audioContext;
+let musicBus;
 let musicTimer;
 let musicStep=0;
 
@@ -27,7 +28,7 @@ function playSoftNote(frequency,when,duration=.95,volume=.045){
   tone.gain.exponentialRampToValueAtTime(.0001,when+duration);
   oscillator.connect(filter);
   filter.connect(tone);
-  tone.connect(audioContext.destination);
+  tone.connect(musicBus);
   oscillator.start(when);
   oscillator.stop(when+duration+.04);
 }
@@ -58,6 +59,7 @@ function startAmbientSound(){
   master.gain.setValueAtTime(.0001,audioContext.currentTime);
   master.gain.exponentialRampToValueAtTime(.72,audioContext.currentTime+4);
   master.connect(audioContext.destination);
+  musicBus=master;
   // A gentle original melody is composed in-browser; no external track or playback controls.
   playMusicPhrase();
   musicTimer=window.setInterval(playMusicPhrase,1450);
