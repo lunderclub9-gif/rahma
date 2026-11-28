@@ -13,39 +13,77 @@ function showScene(name){
 }
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower=navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
-const backgroundMusic=document.getElementById("background-music");
+let musicPlayer=null;
+let musicFadeTimer=0;
+let youtubeApiPromise=null;
+let musicStarted=false;
 
-let musicFadeFrame=0;
-
-function fadeMusicIn(){
-  if(musicFadeFrame)cancelAnimationFrame(musicFadeFrame);
-  const startedAt=performance.now();
-  const startingVolume=.025;
-  const peakVolume=.27;
-  const fadeDuration=26000;
-  const ease=progress=>progress*progress*(3-2*progress);
-  const step=now=>{
-    const progress=Math.min(1,(now-startedAt)/fadeDuration);
-    backgroundMusic.volume=startingVolume+(peakVolume-startingVolume)*ease(progress);
-    if(progress<1)musicFadeFrame=requestAnimationFrame(step);
-    else musicFadeFrame=0;
-  };
-  musicFadeFrame=requestAnimationFrame(step);
+function loadYouTubeApi(){
+  if(window.YT&&window.YT.Player)return Promise.resolve(window.YT);
+  if(youtubeApiPromise)return youtubeApiPromise;
+  youtubeApiPromise=new Promise((resolve,reject)=>{
+    const previousCallback=window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady=()=>{
+      if(typeof previousCallback==="function")previousCallback();
+      resolve(window.YT);
+    };
+    const script=document.createElement("script");
+    script.src="https://www.youtube.com/iframe_api";
+    script.async=true;
+    script.onerror=()=>reject(new Error("YouTube player could not be loaded"));
+    document.head.appendChild(script);
+  });
+  return youtubeApiPromise;
 }
 
-function startAmbientSound(){
-  if(!backgroundMusic)return;
-  // Start playback synchronously from the heart tap for mobile browser policies.
-  backgroundMusic.muted=false;
-  backgroundMusic.volume=.025;
-  const playback=backgroundMusic.play();
-  const beginFade=()=>fadeMusicIn();
-  if(playback&&typeof playback.then==="function"){
-    playback.then(beginFade).catch(error=>{
-      console.warn("Background music could not start:",error.name,error.message);
+function fadeMusicIn(){
+  if(!musicPlayer)return;
+  if(musicFadeTimer)window.clearInterval(musicFadeTimer);
+  let volume=4;
+  musicPlayer.setVolume(volume);
+  musicFadeTimer=window.setInterval(()=>{
+    volume=Math.min(28,volume+.5);
+    musicPlayer.setVolume(Math.round(volume));
+    if(volume>=28){
+      window.clearInterval(musicFadeTimer);
+      musicFadeTimer=0;
+    }
+  },500);
+}
+
+async function startAmbientSound(){
+  if(musicStarted)return;
+  musicStarted=true;
+  const playerShell=document.getElementById("music-player");
+  playerShell.classList.add("is-visible");
+  try{
+    await loadYouTubeApi();
+    if(musicPlayer)return;
+    musicPlayer=new window.YT.Player("music-player-frame",{
+      width:"220",
+      height:"124",
+      videoId:"U9IWWn7y9ck",
+      playerVars:{autoplay:1,controls:1,playsinline:1,rel:0,modestbranding:1},
+      events:{
+        onReady:event=>{
+          event.target.mute();
+          event.target.setVolume(4);
+          event.target.playVideo();
+          event.target.unMute();
+          event.target.setVolume(4);
+        },
+        onStateChange:event=>{
+          if(event.data===window.YT.PlayerState.PLAYING)fadeMusicIn();
+        },
+        onError:event=>{
+          console.warn("YouTube music player error:",event.data);
+          playerShell.classList.add("has-error");
+        }
+      }
     });
-  }else{
-    beginFade();
+  }catch(error){
+    console.warn("YouTube music player could not start:",error);
+    playerShell.classList.add("has-error");
   }
 }
 
@@ -145,9 +183,7 @@ for(let i=0;i<(lowPower?12:24);i++){
 }
 
 document.addEventListener("visibilitychange",()=>{
-  if(!backgroundMusic)return;
-  if(document.hidden)backgroundMusic.pause();
-  else if(backgroundMusic.paused&&scenes.some(scene=>scene.classList.contains("is-active")&&scene.dataset.scene!=="intro")){
-    backgroundMusic.play().catch(()=>{});
-  }
+  if(!musicPlayer)return;
+  if(document.hidden)musicPlayer.pauseVideo();
+  else if(musicStarted)musicPlayer.playVideo();
 });
