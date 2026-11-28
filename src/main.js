@@ -15,14 +15,16 @@ const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matche
 const lowPower=navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
 const backgroundMusic=document.getElementById("background-music");
 
-async function startAmbientSound(){
+function startAmbientSound(){
   if(!backgroundMusic)return;
-  backgroundMusic.volume=.46;
-  try{
-    await backgroundMusic.play();
-  }catch(error){
-    // Playback can be blocked by device/browser settings; no intrusive controls are shown.
-    console.warn("Background music could not start:",error);
+  // Call play() immediately inside the heart's trusted tap event for mobile autoplay policies.
+  backgroundMusic.muted=false;
+  backgroundMusic.volume=.7;
+  const playback=backgroundMusic.play();
+  if(playback&&typeof playback.catch==="function"){
+    playback.catch(error=>{
+      console.warn("Background music could not start:",error.name,error.message);
+    });
   }
 }
 
