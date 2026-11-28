@@ -85,6 +85,19 @@ function makeStars(){
 }
 makeStars();
 
+const flightPetals=document.getElementById("flight-petals");
+for(let i=0;i<(lowPower?14:28);i++){
+  const petal=document.createElement("span");
+  petal.className="flight-petal";
+  const angle=Math.random()*Math.PI*2;
+  const radius=90+Math.random()*Math.min(window.innerWidth,window.innerHeight)*.42;
+  petal.style.setProperty("--petal-x",Math.cos(angle)*radius+"px");
+  petal.style.setProperty("--petal-y",Math.sin(angle)*radius+"px");
+  petal.style.setProperty("--petal-rotation",Math.round(Math.random()*700-350)+"deg");
+  petal.style.setProperty("--petal-delay",Math.random()*1.4+"s");
+  flightPetals.appendChild(petal);
+}
+
 async function enableDeviceMotion(){
   if(typeof DeviceOrientationEvent==="undefined")return;
   if(typeof DeviceOrientationEvent.requestPermission==="function"){
