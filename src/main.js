@@ -13,77 +13,37 @@ function showScene(name){
 }
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower=navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
-let musicPlayer=null;
+const backgroundMusic=document.getElementById("background-music");
 let musicFadeTimer=0;
-let youtubeApiPromise=null;
 let musicStarted=false;
 
-function loadYouTubeApi(){
-  if(window.YT&&window.YT.Player)return Promise.resolve(window.YT);
-  if(youtubeApiPromise)return youtubeApiPromise;
-  youtubeApiPromise=new Promise((resolve,reject)=>{
-    const previousCallback=window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady=()=>{
-      if(typeof previousCallback==="function")previousCallback();
-      resolve(window.YT);
-    };
-    const script=document.createElement("script");
-    script.src="https://www.youtube.com/iframe_api";
-    script.async=true;
-    script.onerror=()=>reject(new Error("YouTube player could not be loaded"));
-    document.head.appendChild(script);
-  });
-  return youtubeApiPromise;
-}
-
 function fadeMusicIn(){
-  if(!musicPlayer)return;
+  if(!backgroundMusic)return;
   if(musicFadeTimer)window.clearInterval(musicFadeTimer);
-  let volume=4;
-  musicPlayer.setVolume(volume);
+  let volume=0.015;
+  backgroundMusic.volume=volume;
   musicFadeTimer=window.setInterval(()=>{
-    volume=Math.min(28,volume+.5);
-    musicPlayer.setVolume(Math.round(volume));
-    if(volume>=28){
+    volume=Math.min(.22,volume+.0035);
+    backgroundMusic.volume=volume;
+    if(volume>=.22){
       window.clearInterval(musicFadeTimer);
       musicFadeTimer=0;
     }
-  },500);
+  },400);
 }
 
-async function startAmbientSound(){
-  if(musicStarted)return;
+function startAmbientSound(){
+  if(musicStarted||!backgroundMusic)return;
   musicStarted=true;
-  const playerShell=document.getElementById("music-player");
-  playerShell.classList.add("is-visible");
-  try{
-    await loadYouTubeApi();
-    if(musicPlayer)return;
-    musicPlayer=new window.YT.Player("music-player-frame",{
-      width:"220",
-      height:"124",
-      videoId:"U9IWWn7y9ck",
-      playerVars:{autoplay:1,controls:1,playsinline:1,rel:0,modestbranding:1},
-      events:{
-        onReady:event=>{
-          event.target.mute();
-          event.target.setVolume(4);
-          event.target.playVideo();
-          event.target.unMute();
-          event.target.setVolume(4);
-        },
-        onStateChange:event=>{
-          if(event.data===window.YT.PlayerState.PLAYING)fadeMusicIn();
-        },
-        onError:event=>{
-          console.warn("YouTube music player error:",event.data);
-          playerShell.classList.add("has-error");
-        }
-      }
+  backgroundMusic.volume=.015;
+  const playback=backgroundMusic.play();
+  if(playback&&typeof playback.then==="function"){
+    playback.then(fadeMusicIn).catch(error=>{
+      musicStarted=false;
+      console.warn("Background music could not start:",error);
     });
-  }catch(error){
-    console.warn("YouTube music player could not start:",error);
-    playerShell.classList.add("has-error");
+  }else{
+    fadeMusicIn();
   }
 }
 
@@ -183,7 +143,23 @@ for(let i=0;i<(lowPower?12:24);i++){
 }
 
 document.addEventListener("visibilitychange",()=>{
-  if(!musicPlayer)return;
-  if(document.hidden)musicPlayer.pauseVideo();
-  else if(musicStarted)musicPlayer.playVideo();
+  if(!backgroundMusic||!musicStarted)return;
+  if(document.hidden){
+    backgroundMusic.pause();
+  }else{
+    const playback=backgroundMusic.play();
+    if(playback&&typeof playback.catch==="function"){
+      playback.catch(error=>console.warn("Background music could not resume:",error));
+    }
+  }
+});
+
+document.getElementById("replay-journey").addEventListener("click",()=>{
+  document.getElementById("open-envelope").classList.remove("is-opening");
+  document.getElementById("reveal-letter").classList.remove("is-unsealed","is-hidden");
+  document.getElementById("parchment").classList.remove("is-revealed");
+  document.querySelector(".letter-intro").classList.remove("is-hidden");
+  document.getElementById("finish-letter").classList.remove("is-visible");
+  document.getElementById("ending-petals").classList.remove("is-falling");
+  showScene("intro");
 });
