@@ -1,3 +1,5 @@
+import "./style.css";
+
 const scenes=[...document.querySelectorAll(".scene")];
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower=navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
