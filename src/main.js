@@ -1,6 +1,16 @@
 import "./style.css";
 
 const scenes=[...document.querySelectorAll(".scene")];
+
+function showScene(name){
+  const nextScene=scenes.find(scene=>scene.dataset.scene===name);
+  if(!nextScene)return;
+  scenes.forEach(scene=>{
+    const active=scene===nextScene;
+    scene.classList.toggle("is-active",active);
+    scene.setAttribute("aria-hidden",String(!active));
+  });
+}
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower=navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
 const backgroundMusic=document.getElementById("background-music");
