@@ -3,68 +3,17 @@ import "./style.css";
 const scenes=[...document.querySelectorAll(".scene")];
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const lowPower=navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
-let audioContext;
-let musicBus;
-let musicTimer;
-let musicStep=0;
+const backgroundMusic=document.getElementById("background-music");
 
-function showScene(name){
-  scenes.forEach(scene=>{
-    const active=scene.dataset.scene===name;
-    scene.classList.toggle("is-active",active);
-    scene.setAttribute("aria-hidden",String(!active));
-  });
-}
-
-function playSoftNote(frequency,when,duration=.95,volume=.045){
-  if(!audioContext)return;
-  const oscillator=audioContext.createOscillator();
-  const tone=audioContext.createGain();
-  const filter=audioContext.createBiquadFilter();
-  oscillator.type="sine";
-  oscillator.frequency.setValueAtTime(frequency,when);
-  filter.type="lowpass";
-  filter.frequency.setValueAtTime(1250,when);
-  tone.gain.setValueAtTime(.0001,when);
-  tone.gain.exponentialRampToValueAtTime(volume,when+.08);
-  tone.gain.exponentialRampToValueAtTime(.0001,when+duration);
-  oscillator.connect(filter);
-  filter.connect(tone);
-  tone.connect(musicBus);
-  oscillator.start(when);
-  oscillator.stop(when+duration+.04);
-}
-
-function playMusicPhrase(){
-  if(!audioContext||audioContext.state!=="running")return;
-  const now=audioContext.currentTime+.04;
-  const chords=[
-    [261.63,329.63,392,493.88],
-    [220,261.63,329.63,392],
-    [174.61,220,261.63,349.23],
-    [196,246.94,293.66,392]
-  ];
-  const chord=chords[Math.floor(musicStep/4)%chords.length];
-  chord.forEach((frequency,index)=>playSoftNote(frequency,now+index*.055,3.4,index===0?.025:.012));
-  const melody=[523.25,493.88,440,392,440,523.25,587.33,523.25,493.88,440,392,329.63,392,440,493.88,440];
-  playSoftNote(melody[musicStep%melody.length],now+.12,1.15,.035);
-  if(musicStep%2===0)playSoftNote(melody[(musicStep+4)%melody.length]*.5,now+.85,.8,.018);
-  musicStep+=1;
-}
-
-function startAmbientSound(){
-  if(audioContext)return;
-  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-  if(!AudioContextClass)return;
-  audioContext=new AudioContextClass();
-  const master=audioContext.createGain();
-  master.gain.setValueAtTime(.0001,audioContext.currentTime);
-  master.gain.exponentialRampToValueAtTime(.72,audioContext.currentTime+4);
-  master.connect(audioContext.destination);
-  musicBus=master;
-  // A gentle original melody is composed in-browser; no external track or playback controls.
-  playMusicPhrase();
-  musicTimer=window.setInterval(playMusicPhrase,1450);
+async function startAmbientSound(){
+  if(!backgroundMusic)return;
+  backgroundMusic.volume=.46;
+  try{
+    await backgroundMusic.play();
+  }catch(error){
+    // Playback can be blocked by device/browser settings; no intrusive controls are shown.
+    console.warn("Background music could not start:",error);
+  }
 }
 
 function makeStars(){
@@ -116,7 +65,6 @@ async function enableDeviceMotion(){
 
 document.getElementById("begin").addEventListener("click",async()=>{
   startAmbientSound();
-  if(audioContext?.state==="suspended")await audioContext.resume();
   enableDeviceMotion();
   showScene("flight");
   window.setTimeout(()=>showScene("universe"),reducedMotion?250:3900);
@@ -164,7 +112,9 @@ for(let i=0;i<(lowPower?12:24);i++){
 }
 
 document.addEventListener("visibilitychange",()=>{
-  if(!audioContext)return;
-  if(document.hidden&&audioContext.state==="running")audioContext.suspend();
-  else if(!document.hidden&&audioContext.state==="suspended")audioContext.resume();
+  if(!backgroundMusic)return;
+  if(document.hidden)backgroundMusic.pause();
+  else if(backgroundMusic.paused&&scenes.some(scene=>scene.classList.contains("is-active")&&scene.dataset.scene!=="intro")){
+    backgroundMusic.play().catch(()=>{});
+  }
 });
