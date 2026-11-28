@@ -15,16 +15,37 @@ const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matche
 const lowPower=navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4;
 const backgroundMusic=document.getElementById("background-music");
 
+let musicFadeFrame=0;
+
+function fadeMusicIn(){
+  if(musicFadeFrame)cancelAnimationFrame(musicFadeFrame);
+  const startedAt=performance.now();
+  const startingVolume=.025;
+  const peakVolume=.27;
+  const fadeDuration=26000;
+  const ease=progress=>progress*progress*(3-2*progress);
+  const step=now=>{
+    const progress=Math.min(1,(now-startedAt)/fadeDuration);
+    backgroundMusic.volume=startingVolume+(peakVolume-startingVolume)*ease(progress);
+    if(progress<1)musicFadeFrame=requestAnimationFrame(step);
+    else musicFadeFrame=0;
+  };
+  musicFadeFrame=requestAnimationFrame(step);
+}
+
 function startAmbientSound(){
   if(!backgroundMusic)return;
-  // Call play() immediately inside the heart's trusted tap event for mobile autoplay policies.
+  // Start playback synchronously from the heart tap for mobile browser policies.
   backgroundMusic.muted=false;
-  backgroundMusic.volume=.7;
+  backgroundMusic.volume=.025;
   const playback=backgroundMusic.play();
-  if(playback&&typeof playback.catch==="function"){
-    playback.catch(error=>{
+  const beginFade=()=>fadeMusicIn();
+  if(playback&&typeof playback.then==="function"){
+    playback.then(beginFade).catch(error=>{
       console.warn("Background music could not start:",error.name,error.message);
     });
+  }else{
+    beginFade();
   }
 }
 
